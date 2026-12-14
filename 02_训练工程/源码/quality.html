@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>训练前质检 · 道路病害</title>
+<style>
+*{box-sizing:border-box}body{margin:18px auto;max-width:1580px;padding:0 22px;background:#f0f4f4;color:#19343f;font:15px/1.6 system-ui}
+a{color:#08675c}h1{font-size:22px;margin:0}header,nav{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:12px 0}
+button,select,input,textarea{font:inherit;border:1px solid #b9ccc9;border-radius:6px;padding:7px;background:white}button{cursor:pointer}button:disabled{opacity:.45}
+#save,#export{background:#006a5f;color:white}main{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:18px}
+svg{background:#0e2430;width:100%;max-height:67vh}aside{background:white;border-radius:10px;padding:16px}
+label{display:block;margin:10px 0}aside input[type=text],textarea{width:100%}#detail{overflow-wrap:anywhere;font-size:14px}
+#msg{color:#9e441d}#other button{font-size:13px;margin:3px}small{color:#47616c}#flags{font-weight:bold}
+@media(max-width:900px){main{display:block}}
+</style>
+<header><a href="../00_开发交接.html">返回开发交接</a><h1>训练前质检</h1><span id="status"></span></header>
+<p>只读查看业务初审结果。检查漏标、错框、残留标记和修复痕迹，再核对同地点及相邻帧。需重标的图写明原因退回业务。切换电脑前导出进度。</p>
+<nav><input id="reviewer" placeholder="实际质检人"><button id="export">导出质检结果</button><button id="load">载入进度</button><input hidden id="file" type="file" accept=".json"><span id="msg" role="status"></span></nav>
+<nav><select id="split"><option value="train">训练集</option><option value="val">验证集</option><option value="test">留出集 · 仅查标注质量</option></select>
+<select id="state"><option value="">全部状态</option><option>待确认</option><option>通过</option><option>退回</option></select>
+<select id="kind"><option value="">全部类别</option><option>坑槽</option><option>裂缝</option><option value="路框差-井盖">井盖</option><option value="路框差-下水篦子">下水篦子</option><option>无目标</option></select>
+<select id="surface"><option value="">全部材质</option><option>水泥</option><option>沥青</option><option>无法判断</option></select>
+<input id="query" placeholder="文件名、样本 ID 或哈希"><button id="prev">上一张</button><span id="count"></span><button id="next">下一张</button>
+<label><input id="show" type="checkbox" checked>显示人工框</label></nav>
+<main><section><svg id="pic"></svg><div id="detail"></div><a id="full" target="_blank" rel="noopener">查看原尺寸训练图</a>
+<p id="other"></p></section>
+<aside id="panel"><div id="flags"></div><div id="boxes"></div>
+<label><input type="checkbox" id="quality">图像可用，四类目标标注完整、框和材质正确</label>
+<label>地点或案件组号<input type="text" id="group" placeholder="同地点须填写相同编号"></label>
+<label><input type="checkbox" id="grouped">已确认分组及划分，无跨集泄漏</label>
+<label><input type="checkbox" id="exclude">退回业务，本次训练排除此图</label>
+<label>问题或依据<textarea id="notes" rows="3" placeholder="退回时请描述位置、问题及需复核内容"></textarea></label>
+<button id="save">保存这一张</button><p><small>只有点击保存才记录本图结论。浏览器缓存仅用于临时恢复。留出图只可确认数据质量，不得用于调参。</small></p></aside></main>
+<script>
+const data=/*DATA*/{}, rows=data.rows, key='developer-qc:'+data.hash;
+const $=id=>document.getElementById(id), msg=s=>$('msg').textContent=s;
+let answers={}, subset=[], index=0, current, dirty=false;
+function state(r){const a=answers[r.sample_id];return !a?'待确认':a.exclude_image?'退回':'通过'}
+function stats(){
+ const count=rows.filter(r=>answers[r.sample_id]).length;
+ $('status').textContent='已确认 '+count+' / '+rows.length+'　退回 '+rows.filter(r=>state(r)==='退回').length;
+}
+function node(tag,attrs){
+ const n=document.createElementNS('http://www.w3.org/2000/svg',tag);
+ for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);
+ $('pic').append(n);return n;
+}
+function draw(){
+ $('pic').replaceChildren();$('boxes').replaceChildren();$('other').replaceChildren();
+ current=subset[index];dirty=false;stats();
+ $('count').textContent=current?(index+1)+' / '+subset.length:'没有匹配结果';
+ $('panel').hidden=$('full').hidden=!current;$('detail').textContent='';
+ $('prev').disabled=index===0;$('next').disabled=index+1>=subset.length;
+ if(!current)return;
+ const r=current,a=answers[r.sample_id]||{};
+ $('flags').textContent=state(r)+' · '+(r.origin==='round1'?'第一批回放':'第二批新增')+' · '+r.split;
+ $('quality').checked=!!a.approved_image;$('grouped').checked=!!a.group_reviewed;
+ $('group').value=a.group_id||'';$('exclude').checked=!!a.exclude_image;$('notes').value=a.notes||'';
+ $('pic').setAttribute('viewBox',[0,0,r.width,r.height].join(' '));
+ const src='整图/'+r.image;$('full').href=src;
+ node('image',{href:src,width:r.width,height:r.height}).onerror=()=>msg('图片无法读取，请核对解压目录');
+ const overlay=node('g',{});overlay.id='overlay';overlay.style.display=$('show').checked?'':'none';
+ $('detail').textContent=r.original_name+'　'+r.width+' × '+r.height+'　机器组 '+r.component_id+'　'+r.image;
+ if(!r.boxes.length)$('boxes').textContent='无目标 · 空标签';
+ r.boxes.forEach((b,i)=>{
+  const [x,y,x2,y2]=b.bbox_xyxy,c=['#ffba26','#45ffe7','#ff90b2'][i%3];
+  overlay.append(node('rect',{x,y,width:x2-x,height:y2-y,stroke:c,'stroke-width':5,fill:'none'}));
+  const text=node('text',{x,y:Math.max(38,y-6),fill:c,'font-size':40,stroke:'#111','stroke-width':1});
+  text.textContent=i+1;overlay.append(text);
+  const div=document.createElement('div');div.textContent=(i+1)+'　'+b.class_name+' · '+b.surface_material;$('boxes').append(div);
+ });
+ $('other').textContent='同机器组其他图片（仅供核查）';
+ for(const t of rows.filter(t=>t!==r&&t.component_id===r.component_id)){
+  const b=document.createElement('button');b.textContent=t.split+' · '+t.image_sha256.slice(0,8);
+  b.onclick=()=>{if(leave()){for(const id of ['state','kind','surface','query'])$(id).value='';$('split').value=t.split;filter(t)}};$('other').append(b);
+ }
+}
+function leave(){return !dirty||confirm('本图还有未保存的改动，放弃改动继续？')}
+function filter(target){
+ const kind=$('kind').value,s=$('surface').value,q=$('query').value.trim();
+ subset=rows.filter(r=>r.split===$('split').value&&(!$('state').value||state(r)===$('state').value)
+ &&(r.original_name+r.image_sha256+r.sample_id).includes(q)
+ &&((!kind&&!s)||(kind==='无目标'&&!s&&!r.boxes.length)||r.boxes.some(b=>(!kind||b.class_name===kind)&&(!s||b.surface_material===s))));
+ index=Math.max(0,subset.indexOf(target));draw();
+}
+for(const id of ['state','kind','surface','query','split'])$(id).onchange=()=>{if(leave())filter();else msg('请保存当前图后再筛选')};
+$('prev').onclick=()=>{if(leave()){index--;draw()}};$('next').onclick=()=>{if(leave()){index++;draw()}};
+$('show').onchange=()=>{if($('overlay'))$('overlay').style.display=$('show').checked?'':'none'};
+$('panel').oninput=()=>{dirty=true};
+$('exclude').onchange=()=>{if($('exclude').checked)$('quality').checked=$('grouped').checked=false};
+function result(){return {format:'road-round2-human-audit-v1',dataset_checksums_sha256:data.hash,reviewer:$('reviewer').value.trim(),records:answers}}
+function store(){try{localStorage.setItem(key,JSON.stringify(result()))}catch{msg('缓存不可用，请立即导出进度')}}
+$('save').onclick=()=>{
+ const r=current,reviewer=$('reviewer').value.trim(),exclude=$('exclude').checked,group=$('group').value.trim(),notes=$('notes').value.trim();
+ if(!reviewer)return msg('请填写质检人');
+ if(exclude?(!notes||$('quality').checked||$('grouped').checked):(!group||!$('quality').checked||!$('grouped').checked))return msg('通过须确认质量及组号。退回须取消通过勾选并说明原因。');
+ if(!exclude&&rows.some(t=>t.split!==r.split&&answers[t.sample_id]?.group_id===group&&!answers[t.sample_id].exclude_image))return msg('该组号已在其他划分中出现，请排查跨集泄漏');
+ answers[r.sample_id]={image:r.image,image_sha256:r.image_sha256,approved_image:!exclude,exclude_image:exclude,group_reviewed:!exclude,group_id:group,notes,reviewer,reviewed_at:new Date().toISOString()};
+ dirty=false;msg('已记录，请定期导出');store();
+ if($('state').value&&$('state').value!==state(r))filter();else draw();
+};
+$('export').onclick=()=>{
+ if(dirty||!result().reviewer)return msg('请先填写质检人并保存当前修改');
+ const a=document.createElement('a');a.download='质检结果.json';a.href=URL.createObjectURL(new Blob([JSON.stringify(result(),null,2)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+};
+function load(d){
+ if(d.format!=='road-round2-human-audit-v1'||d.dataset_checksums_sha256!==data.hash)throw Error('质检版本不匹配');
+ const lookup=new Map(rows.map(r=>[r.sample_id,r]));
+ for(const [id,a] of Object.entries(d.records)){
+  const r=lookup.get(id);
+  if(!r||a.image!==r.image||a.image_sha256!==r.image_sha256||!a.reviewed_at||!a.reviewer?.trim()
+   ||!(a.exclude_image===true?a.approved_image===false&&a.notes?.trim():a.approved_image===true&&a.group_reviewed===true&&a.group_id?.trim()))throw Error('记录身份或结论不完整');
+ }
+ answers=d.records;$('reviewer').value=d.reviewer;filter();
+}
+$('load').onclick=()=>{if(leave())$('file').click()};
+$('file').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!Object.keys(answers).length||confirm('载入将替换浏览器内的进度，已导出备份？')){load(d);store();msg('已载入')}}catch(err){msg(err.message)}e.target.value=''};
+window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}};
+filter();try{const s=localStorage.getItem(key);if(s)load(JSON.parse(s))}catch{msg('请手动载入进度')}
+</script></html>

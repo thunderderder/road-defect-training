@@ -1,0 +1,41 @@
+{
+  "default": "yolo11s_coco",
+  "comparison": ["yolo11s_coco", "yolov10x_coco"],
+  "models": {
+    "yolo11s_coco": {
+      "file": "yolo11s.pt",
+      "url": "https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11s.pt",
+      "architecture": "YOLO11s", "initialization": "official COCO pretrained",
+      "overrides": {"batch": 2},
+      "profile_overrides": {"rtx5090": {"batch": 16}}
+    },
+    "yolov10x_coco": {
+      "file": "yolov10x.pt",
+      "url": "https://github.com/THU-MIG/yolov10/releases/download/v1.1/yolov10x.pt",
+      "architecture": "YOLOv10x", "initialization": "official COCO pretrained, not FRDC",
+      "overrides": {"batch": 1},
+      "profile_overrides": {"rtx5090": {"batch": 12}}
+    },
+    "yolo11s_road": {
+      "file": "crack_pothole_manhole_200.pt", "url": null,
+      "sha256": "61ad570ab5681b86a7c500cf43828872747a8f916f3f0c28a093515898912a77",
+      "architecture": "YOLO11s", "initialization": "local drone road dataset, optional transfer experiment",
+      "overrides": {"batch": 2},
+      "profile_overrides": {"rtx5090": {"batch": 16}}
+    },
+    "yolov10x_frdc_adapted": {
+      "file": "frdc_eval_preserving_experimental.pt", "url": null,
+      "sha256": "4047a2bb241bdb45258b8d7815089dae1348dfff7ae764d5d9ac1d5641a06d00",
+      "architecture": "YOLOv10x", "initialization": "FRDC yolov10_x finite repair, experimental; head rebuilt for 4 road classes",
+      "overrides": {"batch": 1, "amp": false, "workers": 4},
+      "profile_overrides": {"rtx5090": {"batch": 8, "amp": false, "workers": 6}}
+    },
+    "yolo11n_coco": {
+      "file": "yolo11n.pt",
+      "url": "https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11n.pt",
+      "architecture": "YOLO11n", "initialization": "official COCO pretrained, optional small baseline",
+      "overrides": {"batch": 4},
+      "profile_overrides": {"rtx5090": {"batch": 32}}
+    }
+  }
+}

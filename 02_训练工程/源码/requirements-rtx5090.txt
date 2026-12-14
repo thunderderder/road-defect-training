@@ -1,0 +1,8 @@
+# Install CUDA torch first using setup.ps1 -Cu128 (Blackwell sm_120). Do not mix with cu121 wheels.
+torch==2.7.1+cu128
+torchvision==0.22.1+cu128
+ultralytics==8.4.38
+numpy==1.26.4
+opencv-python==4.10.0.84
+Pillow==11.1.0
+PyYAML==6.0.2

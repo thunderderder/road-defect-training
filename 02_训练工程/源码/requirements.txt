@@ -1,0 +1,8 @@
+# Install CUDA torch first using setup.ps1. These constraints also prevent CPU replacement.
+torch==2.5.1+cu121
+torchvision==0.20.1+cu121
+ultralytics==8.4.38
+numpy==1.26.4
+opencv-python==4.10.0.84
+Pillow==11.1.0
+PyYAML==6.0.2

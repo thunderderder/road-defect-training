@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>道路病害检测 · 训练开发交接</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f6;color:#1c3442;font:16px/1.75 system-ui,"Microsoft YaHei",sans-serif}
+main,header div{width:min(1100px,94%);margin:auto}header{background:#102e3e;color:white;padding:28px 0 34px}
+h1,h2,h3,p{margin:0 0 12px}h1{font-size:32px;letter-spacing:1px}header small{color:#82d6c2;letter-spacing:2px}
+header p{color:#dce7ec}a{color:#00695f;text-underline-offset:4px}nav{display:flex;flex-wrap:wrap;gap:12px}
+nav a{padding:8px 14px;background:#234657;color:white;text-decoration:none;border-radius:5px}nav a:first-child{background:#8ce3cd;color:#10352e;font-weight:700}
+section{margin:22px 0;padding:24px 30px;background:#fff;border:1px solid #dce6e7;border-radius:9px;scroll-margin-top:10px}
+h2{font-size:22px}h3{font-size:17px;margin-top:20px}b{color:#00695f}
+.note{padding:12px 15px;background:#fff6de;border-left:4px solid #d89a21;margin:15px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid #e0e6e7;padding:9px}th{color:#526978;background:#f1f6f6}tr.best{background:#e7f9f2}
+.scroll,pre{overflow:auto}code,pre{font:14px/1.7 Consolas,monospace}code{background:#eef3f4;padding:3px 5px}
+pre{background:#102e3e;color:#e0f7ef;padding:15px;border-radius:5px}summary{cursor:pointer;font-weight:600;color:#056b62}
+details{border-top:1px solid #dae6e7;margin-top:15px;padding-top:12px}details p{margin-top:10px}
+@media(max-width:690px){section{padding:16px}body{font-size:15px}h1{font-size:25px}}
+</style>
+<header><div><small>模型开发交接　 / 　第二轮　 / 　2026.12.14</small>
+<h1>道路病害检测训练</h1>
+<p>业务人员交付初审标注。开发人员确认数据质量与分组，训练四类检测模型，交付权重和验证结果。</p>
+<nav><a href="#run">开始训练</a><a href="01_训练数据/训练前质检.html">检查数据质量 ↗</a><a href="#scores">查看实验结论</a><a href="#submit">交付要求</a></nav></div></header>
+<main>
+<section id="scores"><h2>接手先看 E4，裂缝对照看 E3</h2>
+<p>第二轮使用 1,888 张图。训练 1,672 张，验证 108 张，另留测试 108 张。E4 增加训练切片后，新增验证集的坑槽 AP50 从 16.79% 提升到 38.69%，裂缝略降。建议先用 E4 整图复评。</p>
+<div class="scroll"><table>
+<tr><th>YOLO11s</th><th>起点与训练输入</th><th>输入尺寸</th><th>实跑 / 最佳轮</th><th>mAP50</th><th>mAP50–95</th><th>坑槽 AP50</th><th>裂缝 AP50</th></tr>
+<tr><td>E1</td><td>首轮四类 · 整图</td><td>640</td><td>35 / 5</td><td>26.50%</td><td>17.23%</td><td>9.00%</td><td>17.28%</td></tr>
+<tr><td>E2</td><td>首轮四类 · 整图</td><td>1280</td><td>92 / 62</td><td>38.27%</td><td>23.89%</td><td>25.08%</td><td>28.80%</td></tr>
+<tr><td>E3</td><td>无人机三类 · 整图</td><td>1280</td><td>46 / 16</td><td>42.25%</td><td>25.98%</td><td>16.79%</td><td>33.03%</td></tr>
+<tr class="best"><td><b>E4</b></td><td>无人机三类 · 整图加切片</td><td>1280</td><td>63 / 33</td><td><b>43.25%</b></td><td>26.10%</td><td>38.69%</td><td>31.50%</td></tr>
+</table></div>
+<p>上表为新增 108 张验证图的整图复评。<a href="03_训练结果/训练参数.csv">两轮训练参数</a>　<a href="03_训练结果/验证指标.csv">完整四类指标</a>　CSV 中指标为 0 到 1 的小数。</p>
+<div class="note">历史探索跳过了完整的训练前人工质检，formal_ready=false。可直接复评已有模型。新训练需先完成下方质检与发布。尚未进行车载验收。</div>
+<details><summary>第一轮、合并验证与切片推理怎样比较</summary>
+<p>第一轮从 2,218 张中筛出 2,040 张，按 1,428 / 306 / 306 划分。四组均用 640，旧验证 mAP50 依次为 YOLO11s COCO 47.98%、YOLOv10x COCO 46.55%、YOLO11s 无人机迁移 49.62%、YOLOv10x FRDC 适配 46.55%。保留无人机迁移后四类 best 作为 E1/E2 的起点和回退模型。它在新增 108 张上按 640 复评仅 16.73%。</p>
+<p>E4 的 4,804 个训练视图包括 1,672 张整图、2,767 张正切片和 365 张背景切片。窗口 1024，重叠 20%，只切训练图。E3/E4 都由同一无人机权重独立训练。投入算力不同，未证明当前比例最优。</p>
+<p>E4 改用整图加切片推理，新增验证 mAP50 达 44.61%，但旧 306 张从 48.00% 降至 41.99%，因此默认整图。旧 306 和新增 108 合并重算，E1–E4 分别为 45.50%、44.03%、46.50%、49.13%。旧域已看过，包内只留成绩，无法重算旧域及合并结果。第二轮测试图未参与选模。</p></details>
+</section>
+<section id="run"><h2>开发人员怎么跑</h2>
+<p>先按 README 将网盘 data.zip 和 weights.zip 解压至仓库根目录，运行 check 后生成质检页。在 <b>02_训练工程</b> 打开 PowerShell，下列命令都在此目录执行。常用入口只有 <code>train.py</code>。</p>
+<h3>1　准备独立环境，检查文件</h3>
+<p>先核对 ZIP 外的 SHA256。首次安装需联网及 NVIDIA 驱动，环境和缓存预留至少 15 GB。安装脚本创建独立环境。check 读取所有交付文件，校验期间请等待。</p>
+<pre>powershell -NoProfile -ExecutionPolicy Bypass -File .\源码\setup.ps1 -SkipWeights
+$py = ".\源码\.venv\Scripts\python.exe"
+&amp; $py train.py check
+&amp; $py .\源码\tools.py doctor --require-cuda --check-pins
+&amp; $py .\源码\tools.py smoke --device 0</pre>
+<p>新开终端需重新设置 $py。历史实测为 RTX 4080 SUPER，Python 3.10.20、torch 2.11.0+cu128、torchvision 0.26.0+cu128、Ultralytics 8.4.38。setup 固定依赖可能不同，记录新机环境和误差。smoke 仅检查工程链路。</p>
+<h3>2　先用已有权重复评，确认评估口径</h3>
+<pre>&amp; $py train.py evaluate --model E4</pre>
+<p>只跑 108 张验证图。整图、1280、batch 4、FP32、conf 0.001、NMS IoU 0.7。低阈值用于计算 AP，部署阈值需另定。换 E3 可做裂缝对照。每次评估输出在 <code>源码/work/evaluations</code>。</p>
+<h3>3　完成数据质量二审，发布独立版本</h3>
+<p><a href="01_训练数据/训练前质检.html">打开开发质检页</a>　<a href="01_训练数据/逐图.csv">逐图清单</a>　<a href="01_训练数据/逐框.csv">逐框材质</a></p>
+<p>只确认训练可用性。核查去框残线、修复是否损伤目标、四类是否漏标、框与材质是否相符。按案件、地点、相邻帧确认同组，不要直接把机器组当作人工结论。问题图填写原因退回业务，开发端不改原标注。留出集仅查数据质量，禁止据此选模型。</p>
+<p>逐图保存并定期导出。把完成的 <code>质检结果.json</code> 放到 02_训练工程。缺项、图像身份不符、地点跨集会阻止发布。发布使用新目录，数据和衍生文件只读，不要直接改写硬链接。</p>
+<pre>&amp; $py train.py publish --audit .\质检结果.json --name v1</pre>
+<h3>4　训练并自动复评</h3>
+<pre>&amp; $py train.py train --model E4 --name v1
+&amp; $py train.py train --model E3 --name v1</pre>
+<p>第一条训练主模型，第二条为可选对照。E4 只取通过质检的父图及对应切片。每组自动评估新版本的验证集。剔除样本后记录新分布，不与旧分数直接排名。重复实验请用新编号重新发布。</p>
+<details><summary>数据来源、四类目标和材质怎么理解</summary>
+<p>第一批回放 1,171 张，剔除了与历史留出组关联的 257 张。第二批 1,360 条回传，按内容、类别、冲突和旧场景筛选得到 720 张新增候选，再隔离 3 张，保留 501 张训练、108 张验证、108 张测试。两批按训练清单合并。三侧空标分别 213、17、9 张。</p>
+<div class="scroll"><table><tr><th>编号和类别</th><th>训练框</th><th>验证框</th><th>测试框</th><th>训练沥青</th><th>训练水泥</th><th>材质不明</th></tr>
+<tr><td>0 坑槽</td><td>667</td><td>26</td><td>52</td><td>399</td><td>268</td><td>0</td></tr>
+<tr><td>1 裂缝</td><td>1440</td><td>178</td><td>171</td><td>1148</td><td>289</td><td>3</td></tr>
+<tr><td>2 井盖</td><td>725</td><td>17</td><td>24</td><td>690</td><td>35</td><td>0</td></tr>
+<tr><td>3 下水篦子</td><td>188</td><td>4</td><td>3</td><td>176</td><td>12</td><td>0</td></tr></table></div>
+<p>沥青坑槽和水泥坑洞合为 0。区分裂缝、修补边缘和完好水泥施工缝。井盖和篦子只做设施检测，无法据此判定高差。验证篦子仅 4 框，避免过度解读。材质按框保存在整图 manifest.json 的 native_annotation 中，同图可有两种路面。263 张图的原生框顺序与 YOLO 行序不同，查逐框表的两个序号，不能直接按行拼接。</p>
+<p>cnn_box.pt 是独立的 MobileNetV3-small 材质二分类权重，不参与四类检测。第一批按拍摄日划分 2737 / 723 / 718 框，输入 224，最佳第 4 轮，阈值 0.69。已查看的留出日准确率 90.1%，平衡准确率 82.7%，水泥召回 116/169、沥青 531/549。没有验证串联后的端到端效果。</p></details>
+<details><summary>新批次如何接收业务初审结果</summary>
+<p>让业务交付同一版本的图像目录、任务 review_task.json 和导出结果 business_reviews_*.json。核对样本 ID、SHA256、图像方向、尺寸、坐标与逐框材质。预标不能当最终标签。“排除”且明确无目标时保留空标签，不确定和含非四类的整图暂挂。同图冲突退回业务。保留原生 JSON。</p>
+<p>下面是独立新批次模板，文件名按实际来件替换。由开发人员按真实二审记录填写 audit.json 的 approved_image、group_reviewed 和 group_id。先检查与旧数据的场景交集和历史留出隔离。此流程不使用本包专用的质检 JSON 或 E4 切片。</p>
+<pre>&amp; $py .\源码\tools.py plan --images .\incoming --task .\incoming\review_task.json --reviews .\incoming\business_reviews.json --output audit.json
+&amp; $py .\源码\tools.py convert --images .\incoming --task .\incoming\review_task.json --reviews .\incoming\business_reviews.json --audit audit.json --output dataset_v2
+&amp; $py .\源码\tools.py train --dataset dataset_v2 --profile rtx4080 --weights .\初始权重\crack_pothole_manhole_200.pt --imgsz 1280 --resumable</pre>
+<p>确认 summary.json 的 formal_ready 为 true 并检查各类覆盖后才执行最后一行。新批次单独切分，合并前另行分组，禁止随意重分旧留出图。</p></details>
+<details><summary>参数、故障处理和下一轮方向</summary>
+<p>第二轮 AdamW，lr0 0.0003，lrf 0.01，weight_decay 0.0005，warmup 3，batch 4，nbs 32，workers 2，AMP 开，最多 150 轮，早停耐心 30，seed 20261210。mosaic、mixup 关闭。显存不足先加 --batch 2，Windows 加载失败先加 --workers 0。NaN 先检查输入与权重有限性，再单独调学习率或 AMP。每次只改变一个因素。</p>
+<p>裂缝先与业务统一分段和框范围，坑槽增加阴影、修补块、水渍等困难负例。下一步可试坑槽实例分割，按每处闭合多边形生成像素掩码，比较 mask AP。细裂缝可试语义分割，按像素画掩码，比较 Dice、IoU 和连通性。新标注由业务提供。矩形框和去框掩膜无法代表真实边界，目前尚无分割训练结果。</p></details>
+</section>
+<section id="submit"><h2>本轮完成后交什么</h2>
+<p><b>模型与结果</b>　取 <code>源码/work/E4_v1/fit/weights/best.pt</code>、同次训练的 args.yaml、results.csv、provenance.json 和对应复评的 evaluation.json。按类给出 P、R、AP50、AP50–95，附典型漏检与误报。</p>
+<p><b>数据与判断</b>　记录质检版本、排除原因、各侧图片与框数、初始权重、运行环境和用时。注明相对基线改了什么、是否保留、回退到哪个模型。不要用测试集反复调参。</p>
+<p>历史 E1–E4 最佳模型在 03_训练结果/模型权重。首轮四类回退模型和无人机初始化在 02_训练工程/初始权重。工作输出与历史结果分开保存。</p></section>
+</main></html>

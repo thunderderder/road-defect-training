@@ -1,0 +1,38 @@
+{
+  "local_smoke": {
+    "epochs": 1, "imgsz": 640, "batch": 2, "workers": 0,
+    "device": "cpu", "amp": false, "fraction": 1.0
+  },
+  "rtx4080": {
+    "epochs": 150, "patience": 30, "imgsz": 640, "batch": 4, "nbs": 32,
+    "workers": 2, "device": "0", "amp": true,
+    "optimizer": "AdamW", "lr0": 0.0003, "lrf": 0.01,
+    "weight_decay": 0.0005, "warmup_epochs": 3,
+    "close_mosaic": 0, "mosaic": 0.0, "mixup": 0.0,
+    "fliplr": 0.5, "flipud": 0.0, "scale": 0.25, "seed": 20261210
+  },
+  "rtx2060": {
+    "epochs": 100, "patience": 20, "imgsz": 640, "batch": 2, "nbs": 16,
+    "workers": 2, "device": "0", "amp": true,
+    "optimizer": "AdamW", "lr0": 0.001, "lrf": 0.01,
+    "weight_decay": 0.0005, "warmup_epochs": 3,
+    "close_mosaic": 10, "mosaic": 1.0, "mixup": 0.0,
+    "fliplr": 0.5, "flipud": 0.0
+  },
+  "rtx5090": {
+    "epochs": 300, "patience": 60, "imgsz": 640, "batch": 16, "nbs": 32,
+    "workers": 8, "device": "0", "amp": true,
+    "optimizer": "AdamW", "lr0": 0.001, "lrf": 0.01,
+    "weight_decay": 0.0005, "warmup_epochs": 3,
+    "close_mosaic": 30, "mosaic": 1.0, "mixup": 0.0,
+    "fliplr": 0.5, "flipud": 0.0
+  },
+  "labeled_rtx5090": {
+    "epochs": 300, "patience": 60, "imgsz": 640, "batch": 16, "nbs": 32,
+    "workers": 8, "device": "0", "amp": true,
+    "optimizer": "AdamW", "lr0": 0.001, "lrf": 0.01,
+    "weight_decay": 0.0005, "warmup_epochs": 3,
+    "close_mosaic": 30, "mosaic": 1.0, "mixup": 0.0,
+    "fliplr": 0.5, "flipud": 0.0
+  }
+}
