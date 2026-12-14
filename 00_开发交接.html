@@ -48,7 +48,7 @@ details{border-top:1px solid #dae6e7;margin-top:15px;padding-top:12px}details p{
 <tr><td>1 裂缝</td><td>1440</td><td>178</td><td>171</td><td>1148</td><td>289</td><td>3</td></tr>
 <tr><td>2 井盖</td><td>725</td><td>17</td><td>24</td><td>690</td><td>35</td><td>0</td></tr>
 <tr><td>3 下水篦子</td><td>188</td><td>4</td><td>3</td><td>176</td><td>12</td><td>0</td></tr></table></div>
-<p>沥青坑槽和水泥坑洞合为 0。区分裂缝、修补边缘和完好水泥施工缝。井盖和篦子只做设施检测，无法据此判定高差。验证篦子仅 4 框，避免过度解读。材质按框保存在整图 manifest.json 的 native_annotation 中，同图可有两种路面。263 张图的原生框顺序与 YOLO 行序不同，查逐框表的两个序号，不能直接按行拼接。</p>
+<p>沥青坑槽和水泥坑洞合为 0。区分裂缝、修补边缘和完好水泥施工缝。井盖和篦子只做设施检测，无法据此判定高差。验证篦子仅 4 框，避免过度解读。材质按框保存在整图 manifest.json 的 native_annotation 中，同图可有两种路面。业务一次标注，两个模型分别训练和评分。可直接按人工材质分组比较 YOLO 的漏检率，无需先运行材质模型。</p>
 <p>cnn_box.pt 是独立的 MobileNetV3-small 材质二分类权重，不参与四类检测。第一批按拍摄日划分 2737 / 723 / 718 框，输入 224，最佳第 4 轮，阈值 0.69。已查看的留出日准确率 90.1%，平衡准确率 82.7%，水泥召回 116/169、沥青 531/549。没有验证串联后的端到端效果。</p></details>
 <details><summary>参数、故障处理和下一轮方向</summary>
 <p>第二轮 AdamW，lr0 0.0003，lrf 0.01，weight_decay 0.0005，warmup 3，batch 4，nbs 32，workers 2，AMP 开，最多 150 轮，早停耐心 30，seed 20261210。mosaic、mixup 关闭。显存不足先加 --batch 2，Windows 加载失败先加 --workers 0。NaN 先检查输入与权重有限性，再单独调学习率或 AMP。每次只改变一个因素。</p>
